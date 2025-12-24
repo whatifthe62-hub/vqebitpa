@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Endless Car Game 3D</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Comic Sans MS', 'Arial', sans-serif;
+            background-color: #333;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        /* Intro & Loading */
+        #intro-screen { background: black; z-index: 100; display: flex; }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        #loading-screen { background: url('back.jpg') no-repeat center center/cover; background-color: #2c3e50; z-index: 90; }
+        .loader-box { background: rgba(255, 255, 255, 0.9); padding: 20px; border-radius: 15px; text-align: center; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .loading-bar-container { width: 300px; height: 20px; background: #ddd; border-radius: 10px; overflow: hidden; margin-top: 10px; }
+        .loading-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #ff7e5f, #feb47b); animation: loadAnim 7s linear forwards; }
+        @keyframes loadAnim { 0% { width: 0%; } 100% { width: 100%; } }
+
+        /* Menu */
+        #menu-screen { background: url('back.jpg') no-repeat center center/cover; background-color: #34495e; z-index: 80; }
+        .menu-box { background: rgba(255, 255, 255, 0.85); padding: 40px; border-radius: 20px; text-align: center; border: 5px solid #f1c40f; }
+        .menu-btn { display: block; width: 200px; padding: 15px; margin: 10px auto; border: none; border-radius: 50px; font-size: 18px; font-weight: bold; cursor: pointer; transition: transform 0.2s; color: white; box-shadow: 0 5px 0 rgba(0,0,0,0.2); }
+        .menu-btn:active { transform: translateY(5px); box-shadow: none; }
+        #btn-play { background: #2ecc71; }
+        #btn-options { background: #3498db; }
+        #btn-creators { background: #9b59b6; }
+
+        .modal { position: absolute; background: rgba(255, 255, 255, 0.95); padding: 30px; border-radius: 15px; display: none; flex-direction: column; gap: 15px; border: 4px solid #3498db; text-align: center; z-index: 100; }
+        .close-btn { background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
+
+        /* Game UI */
+        #game-ui { z-index: 50; pointer-events: none; }
+        .controls-area { position: absolute; bottom: 20px; width: 100%; height: 150px; display: flex; justify-content: space-between; padding: 0 20px; box-sizing: border-box; pointer-events: auto; }
+        .left-controls, .right-controls { display: flex; gap: 20px; align-items: center; }
+        .control-btn { width: 80px; height: 80px; background: rgba(255, 255, 255, 0.5); border-radius: 50%; border: 4px solid white; font-size: 30px; display: flex; justify-content: center; align-items: center; cursor: pointer; user-select: none; }
+        .control-btn:active { background: rgba(255, 255, 255, 0.8); }
+
+        .top-bar { position: absolute; top: 10px; right: 10px; pointer-events: auto; display: flex; gap: 10px; }
+        .game-btn { padding: 10px 20px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold; color: white; }
+        #pause-btn { background: #f39c12; }
+        #exit-btn { background: #c0392b; }
+
+        #time-board {
+            position: absolute; top: 20px; left: 20px;
+            background: rgba(0, 0, 0, 0.5); color: white;
+            padding: 10px 20px; border-radius: 10px;
+            font-size: 18px; font-weight: bold; border: 2px solid white;
+        }
+
+        /* Day/Night UI */
+        #cycle-board {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.6); color: white;
+            padding: 5px 15px; border-radius: 20px;
+            text-align: center; min-width: 120px; border: 2px solid #f1c40f;
+        }
+        #cycle-bar-bg { width: 100%; height: 6px; background: #444; border-radius: 3px; margin-top: 5px; overflow: hidden; }
+        #cycle-bar-fill { width: 0%; height: 100%; background: #f1c40f; transition: width 0.1s linear; }
+
+        #game-canvas { position: absolute; top: 0; left: 0; z-index: 10; }
+        h1, h2 { color: #2c3e50; margin-bottom: 20px; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="intro-screen" class="screen" style="display: flex;">
+        <video id="intro-vid" muted playsinline><source src="intro.mp4" type="video/mp4"></video>
+    </div>
+
+    <div id="loading-screen" class="screen">
+        <div class="loader-box">
+            <h2 id="txt-loading">Loading...</h2>
+            <div class="loading-bar-container"><div class="loading-bar"></div></div>
+        </div>
+    </div>
+
+    <div id="menu-screen" class="screen">
+        <div class="menu-box">
+            <h1>LOW POLY CAR</h1>
+            <button id="btn-play" class="menu-btn" onclick="startGame()">PLAY</button>
+            <button id="btn-options" class="menu-btn" onclick="openOptions()">OPTIONS</button>
+            <button id="btn-creators" class="menu-btn" onclick="openCreators()">CREATORS</button>
+        </div>
+
+        <div id="options-modal" class="modal">
+            <h2 id="txt-settings">SOZLAMALAR</h2>
+            <div>
+                <label id="txt-lang">Tilni tanlang:</label>
+                <select id="lang-select" onchange="changeLanguage()">
+                    <option value="uz">O'zbekcha</option>
+                    <option value="ru">Русский</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+            <div>
+                <label id="txt-country">Davlat:</label>
+                <select disabled><option>O'zbekiston</option></select>
+            </div>
+            <button class="close-btn" onclick="closeModals()">OK</button>
+        </div>
+
+        <div id="creators-modal" class="modal">
+            <h2>CREATORS</h2>
+            <p id="txt-dev">O'YIN DASTURCHISI:</p>
+            <h3>Shokirov Mirzaraxmatjon</h3>
+            <button class="close-btn" onclick="closeModals()">YOPISH</button>
+        </div>
+    </div>
+
+    <div id="game-ui" class="screen">
+        <div id="time-board">VAQT: 00:00</div>
+        
+        <div id="cycle-board">
+            <span id="cycle-status">☀️ KUNDUZ</span>
+            <div id="cycle-bar-bg"><div id="cycle-bar-fill"></div></div>
+        </div>
+
+        <div class="top-bar">
+            <button id="pause-btn" class="game-btn" onclick="togglePause()">PAUSE</button>
+            <button id="exit-btn" class="game-btn" onclick="exitGame()">EXIT</button>
+        </div>
+        <div class="controls-area">
+            <div class="left-controls">
+                <div class="control-btn" id="btn-left">⬅️</div>
+                <div class="control-btn" id="btn-right">➡️</div>
+            </div>
+            <div class="right-controls">
+                <div class="control-btn" id="btn-brake" style="border-color: #e74c3c; color: #e74c3c;">🛑</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-canvas"></div>
+
+    <script>
+        let scene, camera, renderer, animationId;
+        let playerCar, road;
+        let trees = [], otherCars = [];
+        let isGameRunning = false, isPaused = false;
+        let gameSpeed = 0, startTime = 0;
+        const DAY_DURATION = 180000; // 3 minut
+        
+        let currentLane = 1; 
+        const laneX = [-3.0, -1.0, 1.0, 3.0]; 
+        let targetX = laneX[1];
+        
+        const translations = {
+            uz: { loading: "Yuklanmoqda...", play: "O'YNA", options: "SOZLAMALAR", creators: "MUALLIFLAR", settings: "SOZLAMALAR", lang: "Til:", country: "Davlat:", dev: "O'YIN DASTURCHISI:", close: "YOPISH", pause: "PAUZA", exit: "CHIQISH", time: "VAQT:", day: "☀️ KUNDUZ", night: "🌙 TUN" },
+            ru: { loading: "Загрузка...", play: "ИГРАТЬ", options: "НАСТРОЙКИ", creators: "АВТОРЫ", settings: "НАСТРОЙКИ", lang: "Язык:", country: "Страна:", dev: "РАЗРАБОТЧИК:", close: "ЗАКРЫТЬ", pause: "ПАУЗА", exit: "ВЫХОД", time: "ВРЕМЯ:", day: "☀️ ДЕНЬ", night: "🌙 НОЧЬ" },
+            en: { loading: "Loading...", play: "PLAY", options: "OPTIONS", creators: "CREATORS", settings: "SETTINGS", lang: "Lang:", country: "Country:", dev: "GAME DEVELOPER:", close: "CLOSE", pause: "PAUSE", exit: "EXIT", time: "TIME:", day: "☀️ DAY", night: "🌙 NIGHT" }
+        };
+        let currentLang = 'uz';
+
+        window.onload = function() {
+            const video = document.getElementById('intro-vid');
+            video.play().catch(e => console.log("Video autoplay blocked"));
+            setTimeout(() => {
+                document.getElementById('intro-screen').style.display = 'none';
+                document.getElementById('loading-screen').style.display = 'flex';
+                init3D();
+                setTimeout(() => {
+                    document.getElementById('loading-screen').style.display = 'none';
+                    document.getElementById('menu-screen').style.display = 'flex';
+                }, 7000);
+            }, 5000);
+        };
+
+        function openOptions() { closeModals(); document.getElementById('options-modal').style.display = 'flex'; }
+        function openCreators() { closeModals(); document.getElementById('creators-modal').style.display = 'flex'; }
+        function closeModals() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); }
+
+        function changeLanguage() {
+            const lang = document.getElementById('lang-select').value;
+            currentLang = lang;
+            const t = translations[lang];
+            document.getElementById('txt-loading').innerText = t.loading;
+            document.getElementById('btn-play').innerText = t.play;
+            document.getElementById('btn-options').innerText = t.options;
+            document.getElementById('btn-creators').innerText = t.creators;
+            document.getElementById('txt-settings').innerText = t.settings;
+            document.getElementById('txt-lang').innerText = t.lang;
+            document.getElementById('txt-country').innerText = t.country;
+            document.getElementById('txt-dev').innerText = t.dev;
+            document.querySelectorAll('.close-btn').forEach(b => b.innerText = t.close);
+            document.getElementById('pause-btn').innerText = t.pause;
+            document.getElementById('exit-btn').innerText = t.exit;
+        }
+
+        function startGame() {
+            if(animationId) cancelAnimationFrame(animationId);
+            document.getElementById('menu-screen').style.display = 'none';
+            document.getElementById('game-ui').style.display = 'block';
+            resetGame();
+            isGameRunning = true;
+            isPaused = false;
+            startTime = Date.now();
+            animate();
+        }
+
+        function resetGame() {
+            gameSpeed = 0;
+            currentLane = 1;
+            targetX = laneX[1];
+            if(playerCar) {
+                playerCar.position.set(laneX[1], 0, 0);
+                playerCar.rotation.y = 0;
+            }
+            otherCars.forEach(c => scene.remove(c));
+            otherCars = [];
+        }
+
+        function exitGame() {
+            isGameRunning = false;
+            cancelAnimationFrame(animationId);
+            document.getElementById('game-ui').style.display = 'none';
+            document.getElementById('menu-screen').style.display = 'flex';
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            document.getElementById('pause-btn').innerText = isPaused ? (currentLang === 'en' ? 'RESUME' : 'DAVOM') : translations[currentLang].pause;
+        }
+
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 10, 50);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 3, 6);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.getElementById('game-canvas').innerHTML = "";
+            document.getElementById('game-canvas').appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 200), new THREE.MeshLambertMaterial({ color: 0x2ecc71 }));
+            ground.rotation.x = -Math.PI / 2; ground.position.z = -50;
+            scene.add(ground);
+
+            road = new THREE.Mesh(new THREE.PlaneGeometry(8, 200), new THREE.MeshLambertMaterial({ color: 0x34495e }));
+            road.rotation.x = -Math.PI / 2; road.position.z = -50; road.position.y = 0.01;
+            scene.add(road);
+
+            const lineGeo = new THREE.PlaneGeometry(0.15, 200);
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            [-2, 0, 2].forEach(x => {
+                const line = new THREE.Mesh(lineGeo, lineMat);
+                line.rotation.x = -Math.PI / 2; line.position.set(x, 0.02, -50);
+                scene.add(line);
+            });
+
+            playerCar = createLowPolyCar(0xff0000);
+            scene.add(playerCar);
+            
+            for (let i = 0; i < 20; i++) {
+                createTree(-7 - Math.random() * 10, -i * 10);
+                createTree(7 + Math.random() * 10, -i * 10);
+            }
+        }
+
+        function createLowPolyCar(colorHex) {
+            const car = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 2.5), new THREE.MeshLambertMaterial({ color: colorHex }));
+            body.position.y = 0.5; body.castShadow = true;
+            car.add(body);
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(1, 0.4, 1.2), new THREE.MeshLambertMaterial({ color: 0x333333 }));
+            cabin.position.set(0, 0.9, -0.2);
+            car.add(cabin);
+            const wheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 8);
+            const wheelMat = new THREE.MeshLambertMaterial({ color: 0x000000 });
+            [{x:-0.6,z:0.8},{x:0.6,z:0.8},{x:-0.6,z:-0.8},{x:0.6,z:-0.8}].forEach(pos => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.rotation.z = Math.PI / 2; w.position.set(pos.x, 0.3, pos.z);
+                car.add(w);
+            });
+            return car;
+        }
+
+        function createTree(x, z) {
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1, 6), new THREE.MeshLambertMaterial({ color: 0x8B4513 }));
+            trunk.position.y = 0.5; tree.add(trunk);
+            const leaves = new THREE.Mesh(new THREE.ConeGeometry(1, 2, 6), new THREE.MeshLambertMaterial({ color: 0x228B22 }));
+            leaves.position.y = 1.5; tree.add(leaves);
+            tree.position.set(x, 0, z);
+            scene.add(tree); trees.push(tree);
+        }
+
+        let brakePressed = false;
+        const btnB = document.getElementById('btn-brake');
+        btnB.onmousedown = btnB.ontouchstart = (e) => { e.preventDefault(); brakePressed = true; };
+        btnB.onmouseup = btnB.ontouchend = () => brakePressed = false;
+
+        document.getElementById('btn-left').onclick = () => { if (currentLane > 0 && !isPaused) targetX = laneX[--currentLane]; };
+        document.getElementById('btn-right').onclick = () => { if (currentLane < 3 && !isPaused) targetX = laneX[++currentLane]; };
+
+        function animate() {
+            if (!isGameRunning) return;
+            animationId = requestAnimationFrame(animate);
+            if (isPaused) return;
+
+            const now = Date.now();
+            const elapsed = Math.floor((now - startTime) / 1000);
+            document.getElementById('time-board').innerText = translations[currentLang].time + " " + 
+                Math.floor(elapsed / 60).toString().padStart(2, '0') + ":" + (elapsed % 60).toString().padStart(2, '0');
+
+            // Kun/Tun Sikli
+            const cyclePos = (now % DAY_DURATION) / DAY_DURATION;
+            const isDay = cyclePos < 0.5;
+            const cyclePercent = ((cyclePos % 0.5) / 0.5) * 100;
+            document.getElementById('cycle-status').innerText = isDay ? translations[currentLang].day : translations[currentLang].night;
+            document.getElementById('cycle-bar-fill').style.width = (100 - cyclePercent) + "%";
+            document.getElementById('cycle-bar-fill').style.backgroundColor = isDay ? "#f1c40f" : "#3498db";
+
+            let skyColor = new THREE.Color();
+            if (isDay) skyColor.setHSL(0.6, 1, 0.6 - (cyclePos * 0.8));
+            else skyColor.setHSL(0.6, 1, 0.1 + ((cyclePos - 0.5) * 0.8));
+            scene.background = skyColor;
+            scene.fog.color = skyColor;
+
+            // Harakat
+            if (brakePressed) { if (gameSpeed > 0) gameSpeed -= 0.015; }
+            else { if (gameSpeed < 0.8) gameSpeed += 0.0015; }
+            if (gameSpeed < 0) gameSpeed = 0;
+
+            playerCar.position.x += (targetX - playerCar.position.x) * 0.1;
+            playerCar.rotation.y = (playerCar.position.x - targetX) * 0.5;
+
+            trees.forEach(t => { t.position.z += gameSpeed; if (t.position.z > 10) t.position.z = -80; });
+
+            if (Math.random() > 0.975) {
+                const l = Math.floor(Math.random() * 4);
+                const en = createLowPolyCar(Math.random() * 0xffffff);
+                en.userData = { left: l <= 1 };
+                en.position.set(laneX[l], 0, -80);
+                if (en.userData.left) en.rotation.y = Math.PI;
+                scene.add(en); otherCars.push(en);
+            }
+
+            otherCars.forEach((c, i) => {
+                c.position.z += c.userData.left ? (gameSpeed + 0.3) : (gameSpeed - 0.2);
+                if (c.position.z > -2 && c.position.z < 2 && Math.abs(c.position.x - playerCar.position.x) < 1) {
+                    isGameRunning = false; alert("CRASH!"); exitGame();
+                }
+                if (c.position.z > 15) { scene.remove(c); otherCars.splice(i, 1); }
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        window.onresize = () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        };
+    </script>
+</body>
+</html>
